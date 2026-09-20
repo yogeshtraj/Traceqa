@@ -173,3 +173,4 @@ data/runs/                # Annotated screenshots and generated audit reports pe
 - **Rate Limit (413 / 429) on Groq**: The Groq provider automatically catches rate limits, downscales images, backs off, and fails over to Gemini.
 - **Missing Gemini API Key**: The launcher will output a warning and operate in degraded single-provider mode using Groq.
 - **Port 8000 in use**: Modify `PORT=8080` in `.env` and restart.
+# Traceqa
