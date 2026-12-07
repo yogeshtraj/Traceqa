@@ -4,9 +4,13 @@ TraceQA follows a user task in Chromium and produces a report with screenshots, 
 
 ## Try it with the demo store
 
-**Task:** Find a blue running shoe under $100 and add it to the cart.
+**Find a blue running shoe under $100 and add it to the cart.**
 
 The bundled Stride store sells two blue shoes under $100. Only the **Aero Blue Runner ($89)** is a running shoe. The walkthrough searches for it, adds the single result, then checks the product name, category, color, and price inside the open cart. A product card also displays those details, so matching the catalog alone would give a false pass.
+
+![Three recorded Chromium frames showing the search, the matching shoe and the open cart with the $89 Aero Blue Runner](docs/blue-shoe.gif)
+
+**What the report found.** In the recorded run, TraceQA measured the “Shoes” navigation link at **42 × 20 pixels**. The shopping task succeeded, but the short clickable area is worth checking on a phone. Increasing the link’s vertical padding is one fix to try.
 
 Run these commands from the repository root with Python 3.12 and a virtual environment active:
 
@@ -16,7 +20,7 @@ python -m playwright install chromium
 python -m unittest discover -s tests -p test_blue_shoe.py -v
 ```
 
-A passing run prints the verified cart, the findings, and the path to **report.html**. Open that file to see the screenshots in order. The adjacent **report.json** contains the actions, findings and metrics. Keep the PNGs in the same folder as the HTML.
+A passing run prints the verified cart, the findings, and the path to **report.html**. Open that file to see the screenshots in order. The adjacent **report.json** contains the actions, findings and metrics. Keep the PNGs in the same folder as the HTML. On a pull request, open the **Blue shoe walkthrough** check and download the **blue-shoe-report** artifact for the same files.
 
 The walkthrough scripts the decisions so anyone can repeat it without an API key. It uses the app's run API, browser, accessibility checks, and report generator. To try model-selected actions, use the dashboard instructions below and enter the same task.
 

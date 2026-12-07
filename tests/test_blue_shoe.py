@@ -1,6 +1,5 @@
 """Replay one shopping task against the bundled storefront in real Chromium."""
 import asyncio
-import json
 import unittest
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -10,6 +9,7 @@ from unittest.mock import patch
 import httpx
 
 from backend.app import app
+from backend.browser import BrowserRunner
 from backend.config import ROOT, RUNS_DIR
 from backend.ai_providers import ai_provider_manager
 
@@ -50,8 +50,23 @@ class BlueShoeWalkthrough(unittest.IsolatedAsyncioTestCase):
         target = f"http://127.0.0.1:{store.server_port}/"
         audit = ({"findings": [], "summary": "Scripted blue-shoe walkthrough with browser-measured findings."},
                  "scripted-demo")
-        with patch.object(ai_provider_manager, "decide_action", side_effect=choose_demo_action) as decisions, \
-             patch.object(ai_provider_manager, "audit_run", return_value=audit):
+        # Observe the same page the agent drives, before its browser is closed.
+        # The browser's flattened accessibility tree does not preserve drawer ancestry.
+        cart_snapshots = []
+        observe = BrowserRunner.observe
+
+        async def observe_with_cart(browser, step):
+            observation = await observe(browser, step)
+            cart = browser.page.locator("#drawer #cartContent")
+            if await cart.is_visible():
+                cart_snapshots.append((await cart.inner_text()).splitlines())
+            return observation
+
+        with (
+            patch.object(ai_provider_manager, "decide_action", side_effect=choose_demo_action),
+            patch.object(ai_provider_manager, "audit_run", return_value=audit),
+            patch.object(BrowserRunner, "observe", observe_with_cart),
+        ):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://traceqa") as client:
                 created = await client.post("/api/runs", json={"goal": GOAL, "target_url": target, "max_steps": 8})
                 created.raise_for_status()
@@ -66,14 +81,8 @@ class BlueShoeWalkthrough(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(state["status"], "completed", state.get("error") or state["status"])
                 self.assertTrue(state["goal_completed"])
 
-                # Product details also appear in the catalog. Check only the open drawer.
-                ax_tree = decisions.call_args.args[3]
-                names = [node["name"] for node in ax_tree if not node["ignored"]]
-                start = names.index("Your Cart")
-                end = names.index("Proceed to Checkout", start)
-                cart = names[start:end]
-                for expected in ("Aero Blue Runner", "Running · Blue", "$89"):
-                    self.assertIn(expected, cart)
+                self.assertTrue(cart_snapshots, "The cart contents never became visible")
+                self.assertEqual(cart_snapshots[-1], ["Aero Blue Runner", "Running · Blue", "$89"])
 
                 report = (await client.get(run_path + "/report.json")).raise_for_status().json()
                 self.assertEqual(report["goal"], GOAL)
@@ -88,5 +97,6 @@ class BlueShoeWalkthrough(unittest.IsolatedAsyncioTestCase):
                     response = await client.get(f"/artifacts/{run_id}/{image}")
                     self.assertTrue(response.raise_for_status().content.startswith(b"\x89PNG\r\n\x1a\n"))
                 print("Verified cart: Aero Blue Runner | Running · Blue | $89")
-                print("Browser findings:", json.dumps([issue["title"] for issue in report["issues"]], ensure_ascii=False))
+                for issue in report["issues"]:
+                    print(f"Finding: {issue['title']} — {issue['evidence']}")
                 print("Open", RUNS_DIR / run_id / "report.html")
