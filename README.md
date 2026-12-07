@@ -1,14 +1,28 @@
 # TRACE//QA
 
-Autonomous, black-box UI/UX and accessibility testing framework powered by a dual-engine multimodal AI provider architecture (**Groq** + **Google Gemini**).
+TraceQA follows a user task in Chromium and produces a report with screenshots, the actions it took, and usability or accessibility issues to investigate. Its AI providers choose actions from what is visible on the page.
 
----
+## Try it with the demo store
 
-## What It Does
+**Find a blue running shoe under $100 and add it to the cart.**
 
-TRACE//QA accepts high-level natural language user goals and autonomously navigates target applications like a real human user. It relies exclusively on black-box perception—screenshots, generic visible element geometry, and native accessibility trees—without requiring embedded SDKs, test IDs, or source-code alterations.
+The bundled Stride store sells two blue shoes under $100. Only the **Aero Blue Runner ($89)** is a running shoe. The walkthrough searches for it, adds the single result, then checks the product name, category, color, and price inside the open cart. A product card also displays those details, so matching the catalog alone would give a false pass.
 
-The framework discovers usability friction, maps multi-path user journeys, detects UI/UX regressions, audits WCAG 2.1 AA accessibility compliance, and generates executive-grade visual reports.
+![Three recorded Chromium frames showing the search, the matching shoe and the open cart with the $89 Aero Blue Runner](docs/blue-shoe.gif)
+
+**What the report found.** In the recorded run, TraceQA measured the “Shoes” navigation link at **42 × 20 pixels**. The shopping task succeeded, but the short clickable area is worth checking on a phone. Increasing the link’s vertical padding is one fix to try.
+
+Run these commands from the repository root with Python 3.12 and a virtual environment active:
+
+```sh
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -m unittest discover -s tests -p test_blue_shoe.py -v
+```
+
+A passing run prints the verified cart, the findings, and the path to **report.html**. Open that file to see the screenshots in order. The adjacent **report.json** contains the actions, findings and metrics. Keep the PNGs in the same folder as the HTML. On a pull request, open the **Blue shoe walkthrough** check and download the **blue-shoe-report** artifact for the same files.
+
+The walkthrough scripts the decisions so anyone can repeat it without an API key. It uses the app's run API, browser, accessibility checks, and report generator. To try model-selected actions, use the dashboard instructions below and enter the same task.
 
 ---
 
@@ -173,5 +187,3 @@ data/runs/                # Annotated screenshots and generated audit reports pe
 - **Rate Limit (413 / 429) on Groq**: The Groq provider automatically catches rate limits, downscales images, backs off, and fails over to Gemini.
 - **Missing Gemini API Key**: The launcher will output a warning and operate in degraded single-provider mode using Groq.
 - **Port 8000 in use**: Modify `PORT=8080` in `.env` and restart.
-# Traceqa
-# Traceqa
